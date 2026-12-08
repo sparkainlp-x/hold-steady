@@ -1,0 +1,901 @@
+<!-- Copyright (c) 2026 Jean-Francois Brisson (Spark AI NLP)
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Hold Steady</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#05070d; --panel:#0a0e19; --panel2:#0e1424;
+    --ink:#f3ecd9; --muted:#9aa3b8; --faint:#6b748c;
+    --gold:#e9b44c; --gold2:#ffdf9e; --cyan:#3fd6ea; --coral:#ff7a66;
+    --line:rgba(233,180,76,.18); --line2:rgba(154,163,184,.16);
+    --radius:20px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 700px at 50% -10%, #101a30 0%, rgba(16,26,48,0) 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    -webkit-tap-highlight-color:transparent;
+  }
+  button{font:inherit;cursor:pointer;min-height:36px}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .wrap{
+    max-width:1260px;margin:0 auto;padding:18px;
+    display:grid;grid-template-columns:minmax(0,1fr) 348px;gap:18px;align-items:start;
+  }
+  /* ---------- stage ---------- */
+  .stage{
+    position:relative;border:1px solid var(--line);border-radius:26px;overflow:hidden;
+    background:#04060c;aspect-ratio:1/1;max-height:calc(100vh - 190px);width:100%;
+    box-shadow:0 30px 80px rgba(0,0,0,.55), inset 0 0 120px rgba(0,0,0,.6);
+    touch-action:none;user-select:none;-webkit-user-select:none;
+  }
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hud{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:3}
+  .hud .coh-label{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+  .hud .coh{font-family:"Marcellus",serif;font-size:52px;line-height:1;color:var(--gold2);text-shadow:0 0 24px rgba(233,180,76,.45)}
+  .hud .coh small{font-size:22px;color:var(--gold)}
+  .hud .wavebox{text-align:right;font-family:"IBM Plex Mono",monospace}
+  .hud .wave{font-size:15px;font-weight:600;letter-spacing:.14em;color:var(--ink)}
+  .hud .sigma{font-size:12px;color:var(--cyan);margin-top:3px;letter-spacing:.08em}
+  .hud .timer{font-size:12px;color:var(--muted);margin-top:3px}
+  .banner{
+    position:absolute;top:86px;left:50%;transform:translate(-50%,-8px);z-index:4;
+    font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;letter-spacing:.24em;
+    padding:9px 18px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(5,8,15,.82);color:var(--gold2);opacity:0;pointer-events:none;
+    transition:opacity .25s ease,transform .25s ease;white-space:nowrap;max-width:94%;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .banner.show{opacity:1;transform:translate(-50%,0)}
+  .banner.cyan{color:var(--cyan);border-color:rgba(63,214,234,.4)}
+  .banner.coral{color:var(--coral);border-color:rgba(255,122,102,.45)}
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:28px;background:radial-gradient(closest-side,rgba(4,6,12,.34),rgba(4,6,12,.66));
+  }
+  .overlay[hidden]{display:none}
+  .overlay .kicker{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.34em;color:var(--cyan);text-transform:uppercase}
+  .overlay h1,.overlay h2{
+    font-family:"Marcellus",serif;font-weight:400;margin:12px 0 6px;
+    font-size:clamp(44px,8.5vw,84px);line-height:1.02;letter-spacing:.04em;color:var(--ink);
+    text-shadow:0 0 40px rgba(233,180,76,.35);
+  }
+  .overlay h2{font-size:clamp(34px,6vw,56px)}
+  .overlay p{margin:8px auto;max-width:520px;color:#cfd4e2;font-size:15.5px;line-height:1.55}
+  .overlay .loop{font-family:"IBM Plex Mono",monospace;color:var(--gold);letter-spacing:.3em;font-size:12px;margin-top:10px}
+  .bigbtn{
+    margin-top:22px;border:1px solid rgba(233,180,76,.65);color:#14100a;
+    background:linear-gradient(180deg,var(--gold2),var(--gold));
+    font-weight:700;font-size:17px;letter-spacing:.06em;
+    padding:15px 42px;border-radius:999px;min-height:54px;
+    box-shadow:0 10px 34px rgba(233,180,76,.35);
+  }
+  .bigbtn:hover{filter:brightness(1.06)}
+  .bigbtn:active{transform:translateY(1px)}
+  .overlay .keys{margin-top:16px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--muted);line-height:1.9}
+  .overlay .keys b{color:var(--ink);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-weight:600}
+  .endstats{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+  .endstats div{text-align:center}
+  .endstats .v{font-family:"Marcellus",serif;font-size:32px;color:var(--gold2)}
+  .endstats .l{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin-top:2px}
+  /* ---------- control deck ---------- */
+  .deck{margin-top:14px}
+  .gainrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .gainrow .glabel{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin-right:2px}
+  #gainChips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    border:1px solid var(--line2);background:var(--panel);color:var(--muted);
+    border-radius:999px;padding:7px 15px;font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;min-height:38px;
+  }
+  .chip[aria-pressed="true"]{background:rgba(233,180,76,.16);border-color:var(--gold);color:var(--gold2)}
+  .gainrow .ghint{font-size:12px;color:var(--faint);margin-left:auto}
+  .pads{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:10px}
+  .pad{
+    border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,var(--panel2),var(--panel));
+    color:var(--ink);padding:14px 8px 12px;min-height:76px;touch-action:none;user-select:none;-webkit-user-select:none;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    transition:transform .06s ease,box-shadow .15s ease,border-color .15s ease;
+  }
+  .pad .arrow{font-size:24px;line-height:1;color:var(--gold)}
+  .pad .name{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.24em;color:var(--muted)}
+  .pad .sub{font-size:11px;color:var(--faint)}
+  .pad.couple{border-color:rgba(63,214,234,.35)}
+  .pad.couple .arrow{color:var(--cyan);font-size:20px}
+  .pad.active{transform:translateY(2px);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 26px rgba(233,180,76,.35)}
+  .pad.couple.active{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),0 0 26px rgba(63,214,234,.4)}
+  /* ---------- side panel ---------- */
+  aside{display:flex;flex-direction:column;gap:14px}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:var(--radius);padding:16px 18px}
+  .card h3{margin:0 0 12px;font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.26em;color:var(--muted);text-transform:uppercase}
+  .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+  .stat .v{font-family:"Marcellus",serif;font-size:30px;line-height:1.05;color:var(--ink)}
+  .stat .v.gold{color:var(--gold2)} .stat .v.cyan{color:var(--cyan)}
+  .stat .l{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-top:3px}
+  .meter{margin-bottom:13px}
+  .meter:last-child{margin-bottom:2px}
+  .meter .row{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;margin-bottom:5px}
+  .meter .row .nm{font-weight:600;letter-spacing:.04em}
+  .meter .row .nm .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+  .meter .row .val{font-family:"IBM Plex Mono",monospace;color:var(--muted);font-size:12px}
+  .track{height:8px;border-radius:99px;background:rgba(154,163,184,.14);overflow:hidden}
+  .fill{height:100%;border-radius:99px;transform-origin:left center;transform:scaleX(0)}
+  .fill.gold{background:linear-gradient(90deg,#b9822e,var(--gold2))}
+  .fill.cyan{background:linear-gradient(90deg,#1d7f92,var(--cyan))}
+  .fill.coral{background:linear-gradient(90deg,#a33c2c,var(--coral))}
+  .fill.white{background:linear-gradient(90deg,#8b93a8,#f3ecd9)}
+  .driftgauge{position:relative;height:38px;margin-top:6px}
+  .driftgauge .rail{position:absolute;left:0;right:0;top:12px;height:2px;background:rgba(154,163,184,.25);border-radius:2px}
+  .driftgauge .center{position:absolute;left:50%;top:5px;width:2px;height:16px;background:var(--gold);transform:translateX(-1px)}
+  .driftgauge .needle{
+    position:absolute;top:2px;left:50%;width:14px;height:14px;border-radius:50%;
+    background:var(--gold2);box-shadow:0 0 14px rgba(233,180,76,.8);transform:translate(-50%,0);
+  }
+  .driftgauge .ends{display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:10px;color:var(--faint);margin-top:24px;letter-spacing:.14em}
+  .note{font-size:14.5px;line-height:1.6;color:#d8dcea}
+  .note b{color:var(--gold2);font-weight:600}
+  .note .src{display:block;margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
+  .howto{margin:0;padding:0;list-style:none;font-size:14px;line-height:1.55;color:#cfd4e2}
+  .howto li{padding:7px 0;border-bottom:1px solid rgba(154,163,184,.1)}
+  .howto li:last-child{border-bottom:none;padding-bottom:0}
+  .howto b{color:var(--ink)}
+  .howto .g{color:var(--gold)} .howto .c{color:var(--cyan)}
+  .toolrow{display:flex;gap:8px}
+  .tool{
+    flex:1;border:1px solid var(--line2);background:var(--panel);color:var(--ink);
+    border-radius:12px;padding:10px 6px;font-size:13px;font-weight:600;min-height:44px;
+  }
+  .tool:hover{border-color:var(--gold)}
+  .links{font-size:13.5px;line-height:2}
+  .links a{color:var(--cyan);text-decoration:none;border-bottom:1px solid rgba(63,214,234,.35);padding:6px 0}
+  .links a:hover{color:#a5ecf7}
+  .fine{font-size:12px;color:var(--faint);line-height:1.6}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (max-width:920px){
+    .wrap{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}
+    .stage{max-height:none;aspect-ratio:1/1.04}
+    .hud .coh{font-size:40px}
+    .banner{top:72px;font-size:11px;letter-spacing:.16em}
+    .deck{position:sticky;bottom:8px;z-index:6;background:rgba(5,7,13,.88);backdrop-filter:blur(10px);
+      border:1px solid var(--line2);border-radius:20px;padding:10px;
+      margin-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+    .gainrow .ghint{display:none}
+    .gainrow{flex-direction:column;align-items:stretch;gap:6px}
+    #gainChips{flex-wrap:nowrap;gap:6px}
+    .chip{flex:1;padding:7px 2px;font-size:12.5px}
+    .pad{min-height:70px}
+    .overlay p{font-size:14.5px}
+    .overlay .keys{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .banner{transition:none}
+    .pad{transition:none}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section aria-label="Game">
+    <div class="stage" id="stage">
+      <canvas id="cv" role="img" aria-label="A ring of 48 oscillators around a golden honeycomb eye. Gold is the anchor lever, cyan is the coupling lever."></canvas>
+      <div class="hud" id="hud" aria-hidden="true" style="visibility:hidden">
+        <div>
+          <div class="coh-label">Coherence</div>
+          <div class="coh"><span id="cohVal">—</span><small>%</small></div>
+        </div>
+        <div class="wavebox">
+          <div class="wave" id="waveVal">WAVE – / 6</div>
+          <div class="sigma" id="sigmaVal">σ —</div>
+          <div class="timer" id="timerVal"></div>
+        </div>
+      </div>
+      <div class="banner" id="banner" aria-hidden="true"></div>
+
+      <div class="overlay" id="startOverlay">
+        <div class="kicker">The self-observing calibrator · a game</div>
+        <h1>Hold Steady</h1>
+        <p>Forty-eight oscillators are holding one thought. Noise is tearing at it.
+           You are the loop that watches its own error — and corrects it, a little at a time.</p>
+        <div class="loop">OBSERVE · CORRECT · HOLD</div>
+        <button class="bigbtn" id="startBtn" type="button">Begin the loop</button>
+        <div class="keys">
+          <b>←</b> <b>→</b> anchor against the drift &nbsp;·&nbsp; hold <b>SPACE</b> to couple &nbsp;·&nbsp; <b>1–6</b> gain &nbsp;·&nbsp; <b>P</b> pause
+        </div>
+      </div>
+
+      <div class="overlay" id="endOverlay" hidden>
+        <div class="kicker" id="endKicker">The thought dissolved</div>
+        <h2 id="endTitle">The ring let go</h2>
+        <p id="endText"></p>
+        <div class="endstats">
+          <div><div class="v" id="endScore">0</div><div class="l">Score</div></div>
+          <div><div class="v" id="endWave">1</div><div class="l">Wave reached</div></div>
+          <div><div class="v" id="endStreak">0s</div><div class="l">Best streak</div></div>
+          <div><div class="v" id="endCoh">0%</div><div class="l">Mean coherence</div></div>
+        </div>
+        <button class="bigbtn" id="againBtn" type="button">Observe again</button>
+      </div>
+
+      <div class="overlay" id="pauseOverlay" hidden>
+        <div class="kicker">Paused</div>
+        <h2>Still watching</h2>
+        <p>The loop is holding its breath.</p>
+        <button class="bigbtn" id="resumeBtn" type="button">Resume</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="gainrow" role="group" aria-label="Anchor gain">
+        <span class="glabel">Gain</span>
+        <span id="gainChips"></span>
+        <span class="ghint">the curve flattens at 4.0 — more gain, faster saturation</span>
+      </div>
+      <div class="pads">
+        <button class="pad" id="padLeft" type="button" aria-label="Hold to anchor left, against a rightward drift">
+          <span class="arrow">◀</span><span class="name">ANCHOR</span><span class="sub">hold · fights drift</span>
+        </button>
+        <button class="pad couple" id="padCouple" type="button" aria-label="Hold to engage coupling, pulling neighbours together">
+          <span class="arrow">◉</span><span class="name">COUPLE</span><span class="sub">hold · fights scatter</span>
+        </button>
+        <button class="pad" id="padRight" type="button" aria-label="Hold to anchor right, against a leftward drift">
+          <span class="arrow">▶</span><span class="name">ANCHOR</span><span class="sub">hold · fights drift</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <aside aria-label="Instruments">
+    <div class="card">
+      <h3>The loop</h3>
+      <div class="statgrid">
+        <div class="stat"><div class="v gold" id="scoreVal">0</div><div class="l">Score</div></div>
+        <div class="stat"><div class="v cyan" id="streakVal">0.0s</div><div class="l">Streak · above 85%</div></div>
+        <div class="stat"><div class="v" id="driftVal">0°</div><div class="l">Drift of the mean</div></div>
+        <div class="stat"><div class="v" id="spreadVal">0%</div><div class="l">Spread</div></div>
+      </div>
+      <div class="driftgauge" aria-hidden="true">
+        <div class="rail"></div><div class="center"></div>
+        <div class="needle" id="driftNeedle"></div>
+        <div class="ends"><span>◀ DRIFT</span><span>TARGET</span><span>DRIFT ▶</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Membrane</h3>
+      <div class="meter">
+        <div class="row"><span class="nm"><span class="dot" style="background:#f3ecd9"></span>Integrity</span><span class="val" id="integrityVal">100%</span></div>
+        <div class="track"><div class="fill white" id="integrityFill"></div></div>
+      </div>
+      <div class="meter">
+        <div class="row"><span class="nm"><span class="dot" style="background:var(--gold)"></span>Anchor saturation</span><span class="val" id="satVal">0%</span></div>
+        <div class="track"><div class="fill gold" id="satFill"></div></div>
+      </div>
+      <div class="meter">
+        <div class="row"><span class="nm"><span class="dot" style="background:var(--cyan)"></span>Coupling charge</span><span class="val" id="chargeVal">100%</span></div>
+        <div class="track"><div class="fill cyan" id="chargeFill"></div></div>
+      </div>
+      <p class="fine" style="margin:10px 0 0">Both levers are bounded. Hold one too long and it saturates —
+        release, watch, correct again. That rhythm is the whole game.</p>
+    </div>
+
+    <div class="card">
+      <h3 id="noteTitle">Measured, not imagined</h3>
+      <div class="note" id="noteBody"></div>
+    </div>
+
+    <div class="card">
+      <h3>How to hold</h3>
+      <ul class="howto">
+        <li><b class="g">Drift surge</b> — the whole thought slides one way. Hold the opposite <b>anchor</b> pad (or drag on the ring) to pull the mean back to target.</li>
+        <li><b class="c">Scatter burst</b> — neighbours tear apart. Hold <b>couple</b>: it pulls hardest exactly where the ring is most spread.</li>
+        <li>Keep coherence high to build a streak and mend the membrane. Let it fall and the thought dissolves.</li>
+        <li>Six waves, σ from 0.05 to 0.40 — the same noise ladder as the measured runs.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="toolrow">
+        <button class="tool" id="pauseBtn" type="button">Pause</button>
+        <button class="tool" id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+        <button class="tool" id="restartBtn" type="button">Restart</button>
+      </div>
+      <p class="links" style="margin:12px 0 0">
+        <a href="https://github.com/sparkainlp-x/self-observing-calibrator" target="_blank" rel="noopener">The calibrator code on GitHub ↗</a><br>
+        <a href="https://zenodo.org/records/24784428" target="_blank" rel="noopener">The framework on Zenodo ↗</a>
+      </p>
+      <p class="fine" style="margin:8px 0 0">A classical toy, played live in your browser. It measures nothing about real minds or real brains — it lets your hands feel the loop.</p>
+    </div>
+  </aside>
+</main>
+<div class="sr-only" aria-live="polite" id="live"></div>
+
+<script>
+(function(){
+"use strict";
+var N = 48;
+var WAVES = [
+  {sigma:0.05, dur:18, note:"<b>One small correction stabilizes the thought</b> — and holds the target instead of inflating it. At σ = 0.05 the ring nearly holds itself; feel how little correction it asks for."},
+  {sigma:0.10, dur:18, note:"<b>More gain helps, up to a point.</b> Try the gain chips: the measured curve — 0.988 → 0.979 → 0.967 → 0.959 — flattens at gain 4.0. Past that, you mostly buy saturation."},
+  {sigma:0.15, dur:18, note:"<b>The anchor corrects drift.</b> Its help is flat across noise: it pulls the mean back to the pattern, whatever the scatter around it."},
+  {sigma:0.20, dur:18, note:"<b>The coupling fights noise.</b> Where neighbours are already aligned it multiplies almost nothing; where noise spreads the ring, the same boost is a large restoring force."},
+  {sigma:0.30, dur:18, note:"<b>One correction on two levers breaks the ceiling:</b> 8.4% more stable, against 4.4% for either lever alone. The levers work on independent pieces of the variance."},
+  {sigma:0.40, dur:20, note:"<b>At the highest noise the anchor's gain stops mattering</b> — 0.964 at every gain — while the coupling helps most, exactly where the thought is falling apart. Hold both. Hold steady."}
+];
+var GAINS = [0.25,0.5,1,2,4,8];
+var GAIN_EFFECT = [0.55,0.72,0.88,1.0,1.08,1.11]; /* diminishing, as measured */
+var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+var stage = document.getElementById("stage");
+var W=600,H=600,DPR=1;
+function resize(){
+  var r = stage.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = Math.max(280, r.width); H = Math.max(280, r.height);
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener("resize", resize);
+
+/* ---------- state ---------- */
+var S;
+function freshState(){
+  var theta=[], omega=[], i;
+  for(i=0;i<N;i++){ theta.push((Math.random()-0.5)*0.5); omega.push((Math.random()-0.5)*0.16); }
+  return {
+    mode:"idle", /* idle | playing | paused | over */
+    theta:theta, omega:omega, t:0,
+    wave:0, waveTime:0, score:0, streak:0, bestStreak:0,
+    integrity:100, sat:0, charge:1, gainIdx:3,
+    coherence:1, drift:0, spread:0,
+    cohSum:0, cohTime:0,
+    driftForce:0, event:null, nextEvent:3.2,
+    shake:0, won:false
+  };
+}
+S = freshState();
+var input = {left:false,right:false,couple:false,drag:0,dragging:false};
+var particles=[], shockwaves=[], trails=[];
+for(var ti=0;ti<N;ti++) trails.push([]);
+var stars=[];
+for(var si=0;si<150;si++) stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.3+0.3,p:Math.random()*6.28});
+
+/* ---------- helpers ---------- */
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function wrap(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;}
+var gaussSpare=null;
+function gauss(){
+  if(gaussSpare!==null){var v=gaussSpare;gaussSpare=null;return v;}
+  var u=0,v2=0,s=0;
+  do{u=Math.random()*2-1;v2=Math.random()*2-1;s=u*u+v2*v2;}while(s>=1||s===0);
+  var m=Math.sqrt(-2*Math.log(s)/s); gaussSpare=v2*m; return u*m;
+}
+function metrics(){
+  var cx=0,sy=0,i;
+  for(i=0;i<N;i++){cx+=Math.cos(S.theta[i]);sy+=Math.sin(S.theta[i]);}
+  cx/=N;sy/=N;
+  S.coherence=Math.sqrt(cx*cx+sy*sy);
+  S.drift=Math.atan2(sy,cx);
+  S.spread=1-S.coherence;
+}
+
+/* ---------- audio ---------- */
+var AudioSys={
+  ctx:null,master:null,osc1:null,osc2:null,on:true,
+  init:function(){
+    if(this.ctx||!window.AudioContext&&!window.webkitAudioContext) { if(this.ctx&&this.ctx.resume)this.ctx.resume(); return; }
+    var AC=window.AudioContext||window.webkitAudioContext;
+    this.ctx=new AC();
+    this.master=this.ctx.createGain(); this.master.gain.value=this.on?0.16:0;
+    this.master.connect(this.ctx.destination);
+    var g=this.ctx.createGain(); g.gain.value=0.05; g.connect(this.master);
+    this.osc1=this.ctx.createOscillator(); this.osc1.type="sine"; this.osc1.frequency.value=220;
+    this.osc2=this.ctx.createOscillator(); this.osc2.type="sine"; this.osc2.frequency.value=330;
+    this.osc1.connect(g); this.osc2.connect(g);
+    this.osc1.start(); this.osc2.start();
+  },
+  update:function(){
+    if(!this.ctx)return;
+    var detune=(1-S.coherence)*90;
+    var base=196+40*S.coherence;
+    this.osc1.frequency.setTargetAtTime(base,this.ctx.currentTime,0.15);
+    this.osc2.frequency.setTargetAtTime(base*1.5+detune,this.ctx.currentTime,0.15);
+  },
+  blip:function(freq,dur,type,vol){
+    if(!this.ctx||!this.on)return;
+    var o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime;
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(vol||0.12,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.25));
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+(dur||0.25)+0.02);
+  },
+  setOn:function(on){
+    this.on=on;
+    if(this.master)this.master.gain.setTargetAtTime(on?0.16:0,this.ctx.currentTime,0.05);
+  }
+};
+
+/* ---------- DOM ---------- */
+function el(id){return document.getElementById(id);}
+var bannerTimer=null;
+function banner(text,kind){
+  var b=el("banner"); b.textContent=text; b.className="banner show"+(kind?" "+kind:"");
+  if(bannerTimer)clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(function(){b.className="banner";},2100);
+}
+function announce(text){ el("live").textContent=text; }
+function setNote(){
+  el("noteTitle").textContent="Wave "+(S.wave+1)+" · σ = "+WAVES[S.wave].sigma.toFixed(2);
+  el("noteBody").innerHTML=WAVES[S.wave].note+
+    '<span class="src">From the measured calibrator runs · classical toy</span>';
+}
+
+/* gain chips */
+var chipsWrap=el("gainChips");
+GAINS.forEach(function(g,i){
+  var b=document.createElement("button");
+  b.type="button"; b.className="chip"; b.textContent=g.toFixed(g<1?2:1);
+  b.setAttribute("aria-pressed", i===S.gainIdx?"true":"false");
+  b.setAttribute("aria-label","Set anchor gain to "+g);
+  b.addEventListener("click",function(){ setGain(i); });
+  chipsWrap.appendChild(b);
+});
+function setGain(i){
+  S.gainIdx=i;
+  var kids=chipsWrap.children;
+  for(var k=0;k<kids.length;k++)kids[k].setAttribute("aria-pressed",k===i?"true":"false");
+  AudioSys.blip(520+GAINS[i]*40,0.12,"sine",0.05);
+}
+
+/* ---------- game flow ---------- */
+function startGame(){
+  var keepGain=S.gainIdx;
+  S=freshState(); S.gainIdx=keepGain; S.mode="playing";
+  particles=[];shockwaves=[];trails=trails.map(function(){return[];});
+  el("startOverlay").hidden=true; el("endOverlay").hidden=true; el("pauseOverlay").hidden=true;
+  el("pauseBtn").textContent="Pause";
+  setNote(); metrics();
+  banner("WAVE 1 · σ = 0.05","");
+  announce("Wave 1. Noise sigma 0.05. Hold the ring steady.");
+  AudioSys.init(); AudioSys.blip(392,0.35,"sine",0.1); AudioSys.blip(587,0.4,"sine",0.07);
+}
+function endGame(won){
+  S.mode="over"; S.won=won;
+  var mean=S.cohTime>0?S.cohSum/S.cohTime:0;
+  el("endKicker").textContent=won?"Six waves held":"The thought dissolved";
+  el("endTitle").textContent=won?"You held steady":"The ring let go";
+  el("endText").textContent=won
+    ?"From σ = 0.05 to σ = 0.40, the loop watched its own error and corrected it — a little at a time. Observe. Correct. Hold."
+    :"Noise tore the pattern apart this time. The record keeps the failure — and the next run starts from what it taught you.";
+  el("endScore").textContent=Math.round(S.score).toLocaleString("en-US");
+  el("endWave").textContent=String(S.wave+1)+" / 6";
+  el("endStreak").textContent=S.bestStreak.toFixed(1)+"s";
+  el("endCoh").textContent=Math.round(mean*100)+"%";
+  el("endOverlay").hidden=false;
+  announce(won?"You held steady through all six waves.":"The thought dissolved on wave "+(S.wave+1)+".");
+  if(won){AudioSys.blip(523,0.5,"sine",0.1);setTimeout(function(){AudioSys.blip(784,0.6,"sine",0.1);},160);}
+  else AudioSys.blip(147,0.7,"triangle",0.12);
+}
+function togglePause(force){
+  if(S.mode==="playing"&&(force===undefined||force===true)){
+    S.mode="paused"; el("pauseOverlay").hidden=false; el("pauseBtn").textContent="Resume";
+  }else if(S.mode==="paused"&&(force===undefined||force===false)){
+    S.mode="playing"; el("pauseOverlay").hidden=true; el("pauseBtn").textContent="Pause";
+  }
+}
+el("startBtn").addEventListener("click",startGame);
+el("againBtn").addEventListener("click",startGame);
+el("resumeBtn").addEventListener("click",function(){togglePause(false);});
+el("pauseBtn").addEventListener("click",function(){togglePause();});
+el("restartBtn").addEventListener("click",startGame);
+el("soundBtn").addEventListener("click",function(){
+  var on=!AudioSys.on; AudioSys.init(); AudioSys.setOn(on);
+  this.textContent=on?"Sound on":"Sound off";
+  this.setAttribute("aria-pressed",on?"true":"false");
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&S.mode==="playing")togglePause(true);
+});
+
+/* ---------- input ---------- */
+function bindPad(id,key){
+  var pad=el(id);
+  function down(e){ e.preventDefault(); input[key]=true; pad.classList.add("active");
+    try{pad.setPointerCapture(e.pointerId);}catch(err){} }
+  function up(e){ input[key]=false; pad.classList.remove("active"); }
+  pad.addEventListener("pointerdown",down);
+  pad.addEventListener("pointerup",up);
+  pad.addEventListener("pointercancel",up);
+  pad.addEventListener("lostpointercapture",up);
+  pad.addEventListener("contextmenu",function(e){e.preventDefault();});
+}
+bindPad("padLeft","left"); bindPad("padRight","right"); bindPad("padCouple","couple");
+
+var dragStartX=0;
+stage.addEventListener("pointerdown",function(e){
+  if(S.mode!=="playing")return;
+  if(e.target.closest&&e.target.closest("button"))return;
+  input.dragging=true; dragStartX=e.clientX; input.drag=0;
+});
+window.addEventListener("pointermove",function(e){
+  if(!input.dragging)return;
+  input.drag=clamp((e.clientX-dragStartX)/110,-1,1);
+});
+window.addEventListener("pointerup",function(){input.dragging=false;input.drag=0;});
+window.addEventListener("pointercancel",function(){input.dragging=false;input.drag=0;});
+
+window.addEventListener("keydown",function(e){
+  var k=e.key;
+  if(k==="ArrowLeft"||k==="a"||k==="A"){input.left=true;el("padLeft").classList.add("active");e.preventDefault();}
+  else if(k==="ArrowRight"||k==="d"||k==="D"){input.right=true;el("padRight").classList.add("active");e.preventDefault();}
+  else if(k===" "){input.couple=true;el("padCouple").classList.add("active");e.preventDefault();}
+  else if(k==="p"||k==="P"||k==="Escape"){togglePause();}
+  else if(k>="1"&&k<="6"){setGain(parseInt(k,10)-1);}
+  else if(k==="Enter"&&S.mode!=="playing"&&S.mode!=="paused"){startGame();}
+});
+window.addEventListener("keyup",function(e){
+  var k=e.key;
+  if(k==="ArrowLeft"||k==="a"||k==="A"){input.left=false;el("padLeft").classList.remove("active");}
+  else if(k==="ArrowRight"||k==="d"||k==="D"){input.right=false;el("padRight").classList.remove("active");}
+  else if(k===" "){input.couple=false;el("padCouple").classList.remove("active");}
+});
+
+/* ---------- simulation ---------- */
+function spawnParticles(n,color,speed){
+  if(reduced)return;
+  var cx=W/2,cy=H/2,R=Math.min(W,H)*0.36;
+  for(var i=0;i<n;i++){
+    var a=Math.random()*Math.PI*2;
+    particles.push({x:cx+Math.cos(a)*R,y:cy+Math.sin(a)*R,
+      vx:Math.cos(a)*(speed*(0.4+Math.random())),vy:Math.sin(a)*(speed*(0.4+Math.random())),
+      life:0.9+Math.random()*0.7,max:1.6,color:color,r:1+Math.random()*2.2});
+  }
+}
+function scheduleEvent(dt){
+  if(S.event){
+    S.event.t-=dt;
+    if(S.event.phase==="telegraph"&&S.event.t<=0){
+      S.event.phase="active"; S.event.t=S.event.dur;
+      if(S.event.type==="scatter"){
+        for(var i=0;i<N;i++) if(Math.random()<0.55) S.theta[i]=wrap(S.theta[i]+gauss()*0.85);
+        spawnParticles(46,"#3fd6ea",150);
+        if(!reduced)S.shake=5;
+        AudioSys.blip(880,0.18,"square",0.035);
+      }else{
+        AudioSys.blip(S.event.dir>0?330:262,0.3,"triangle",0.08);
+      }
+    }else if(S.event.phase==="active"&&S.event.t<=0){
+      S.event=null;
+      S.nextEvent=Math.max(2.6,5.2-S.wave*0.45)+Math.random()*2.2;
+    }
+    return;
+  }
+  S.nextEvent-=dt;
+  if(S.nextEvent<=0){
+    var scatter=Math.random()<0.48;
+    var dir=Math.random()<0.5?-1:1;
+    S.event={type:scatter?"scatter":"drift",dir:dir,phase:"telegraph",t:1.15,
+             dur:scatter?0.1:1.7};
+    if(scatter){banner("SCATTER BURST — COUPLE","cyan");announce("Scatter burst incoming. Hold couple.");}
+    else{banner(dir>0?"DRIFT SURGE ▶ — ANCHOR ◀":"◀ DRIFT SURGE — ANCHOR ▶","");
+         announce("Drift surge incoming. Anchor against it.");}
+    AudioSys.blip(660,0.14,"sine",0.05);
+  }
+}
+
+function step(dt){
+  var wave=WAVES[S.wave];
+  var playing=S.mode==="playing";
+  var sigma=playing?wave.sigma:0.07;
+  var steer=0;
+  if(playing){
+    steer=(input.right?1:0)-(input.left?1:0)+input.drag;
+    steer=clamp(steer,-1,1);
+  }
+  /* saturation & charge */
+  if(playing&&Math.abs(steer)>0.05){
+    S.sat=clamp(S.sat+dt*0.34*Math.sqrt(GAINS[S.gainIdx]/2),0,1);
+  }else{
+    S.sat=clamp(S.sat-dt*0.85,0,1);
+  }
+  if(playing&&input.couple){
+    S.charge=clamp(S.charge-dt*0.27,0,1);
+  }else{
+    S.charge=clamp(S.charge+dt*0.24,0,1);
+  }
+  var anchorTorque=steer*1.55*GAIN_EFFECT[S.gainIdx]*(1-0.65*S.sat);
+  var K=0.45;
+  if(playing&&input.couple)K+=2.5*(0.35+0.65*S.charge);
+  if(!playing)K=1.4; /* attract mode holds itself gently */
+
+  var driftForce=0;
+  if(playing){
+    driftForce=Math.sin(S.t*0.35+S.wave)*0.10*(1+S.wave*0.35);
+    if(S.event&&S.event.phase==="active"&&S.event.type==="drift"){
+      driftForce+=S.event.dir*(0.95+S.wave*0.09);
+    }
+  }
+  var sub=2,h=dt/sub,i,s;
+  for(s=0;s<sub;s++){
+    var d=new Array(N);
+    for(i=0;i<N;i++){
+      var l=S.theta[(i+N-1)%N],r=S.theta[(i+1)%N],c=S.theta[i];
+      var couple=K*0.5*(Math.sin(l-c)+Math.sin(r-c));
+      var anchor=playing?anchorTorque:(-0.5*Math.sin(c));
+      d[i]=(S.omega[i]+couple+anchor+driftForce)*h
+           +gauss()*sigma*2.1*Math.sqrt(h);
+    }
+    for(i=0;i<N;i++)S.theta[i]=wrap(S.theta[i]+d[i]);
+  }
+  metrics();
+
+  if(!playing)return;
+  S.t+=dt; S.waveTime+=dt;
+  scheduleEvent(dt);
+  S.cohSum+=S.coherence*dt; S.cohTime+=dt;
+  var mult=1+Math.min(S.streak,20)*0.05;
+  S.score+=dt*Math.pow(S.coherence,2)*100*mult;
+  if(S.coherence>0.85){S.streak+=dt; if(S.streak>S.bestStreak)S.bestStreak=S.streak;}
+  else S.streak=0;
+  if(S.coherence<0.40)S.integrity-=dt*10;
+  else if(S.coherence<0.55)S.integrity-=dt*3.2;
+  else if(S.coherence>0.80)S.integrity+=dt*2.6;
+  S.integrity=clamp(S.integrity,0,100);
+  if(S.coherence>0.93&&Math.random()<dt*6)spawnParticles(3,"#ffdf9e",42);
+  if(S.integrity<=0){endGame(false);return;}
+  if(S.waveTime>=wave.dur){
+    if(S.wave>=WAVES.length-1){endGame(true);return;}
+    S.wave++; S.waveTime=0; S.event=null;
+    S.nextEvent=3.4; S.integrity=clamp(S.integrity+14,0,100);
+    S.score+=250*(S.wave);
+    shockwaves.push({r:Math.min(W,H)*0.12,alpha:0.85,color:"#e9b44c"});
+    setNote();
+    banner("WAVE "+(S.wave+1)+" · σ = "+WAVES[S.wave].sigma.toFixed(2),"");
+    announce("Wave "+(S.wave+1)+". Sigma "+WAVES[S.wave].sigma.toFixed(2)+".");
+    AudioSys.blip(523,0.35,"sine",0.09);
+    setTimeout(function(){AudioSys.blip(659,0.4,"sine",0.08);},130);
+  }
+}
+
+/* ---------- rendering ---------- */
+function nodePos(i,cx,cy,R){
+  var a=(i/N)*Math.PI*2-Math.PI/2;
+  var th=S.theta[i];
+  var rad=R+Math.sin(th)*R*0.085;
+  var ang=a+th*0.035;
+  return {x:cx+Math.cos(ang)*rad,y:cy+Math.sin(ang)*rad,a:a};
+}
+function drawHoneycomb(cx,cy,rad,t){
+  ctx.save();
+  ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.clip();
+  var hr=rad/5.2,w=Math.sqrt(3)*hr;
+  var row=0;
+  for(var y=cy-rad-hr;y<cy+rad+hr;y+=hr*1.5,row++){
+    for(var x=cx-rad-w;x<cx+rad+w;x+=w){
+      var hx=x+(row%2?w/2:0),hy=y;
+      var dist=Math.sqrt((hx-cx)*(hx-cx)+(hy-cy)*(hy-cy));
+      if(dist>rad+hr)continue;
+      var glow=0.5+0.5*Math.sin(t*1.4-dist*0.045);
+      var alpha=(0.05+0.13*glow*S.coherence)*(1-dist/(rad*1.25));
+      ctx.beginPath();
+      for(var k=0;k<6;k++){
+        var a=Math.PI/3*k+Math.PI/6;
+        var px=hx+Math.cos(a)*hr*0.92,py=hy+Math.sin(a)*hr*0.92;
+        if(k===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      }
+      ctx.closePath();
+      ctx.fillStyle="rgba(233,180,76,"+(alpha*0.55).toFixed(3)+")";
+      ctx.fill();
+      ctx.strokeStyle="rgba(233,180,76,"+alpha.toFixed(3)+")";
+      ctx.lineWidth=1;ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function render(now){
+  var t=now/1000;
+  ctx.clearRect(0,0,W,H);
+  var bg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.72);
+  bg.addColorStop(0,"#0a1122");bg.addColorStop(0.55,"#060a16");bg.addColorStop(1,"#03050a");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  var i;
+  for(i=0;i<stars.length;i++){
+    var st=stars[i];
+    ctx.globalAlpha=0.25+0.45*(0.5+0.5*Math.sin(t*0.9+st.p));
+    ctx.fillStyle="#cfd8ee";
+    ctx.beginPath();ctx.arc(st.x*W,st.y*H,st.r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  var cx=W/2,cy=H/2;
+  if(S.shake>0.1&&!reduced){
+    cx+=(Math.random()-0.5)*S.shake; cy+=(Math.random()-0.5)*S.shake;
+    S.shake*=0.86;
+  }
+  var R=Math.min(W,H)*0.355;
+
+  /* coupling ring (cyan) + coherence arc (gold) */
+  ctx.beginPath();ctx.arc(cx,cy,R*1.14,0,Math.PI*2);
+  ctx.strokeStyle="rgba(63,214,234,0.13)";ctx.lineWidth=2;ctx.stroke();
+  var coupleGlow=(S.mode==="playing"&&input.couple)?1:0.35;
+  ctx.beginPath();
+  ctx.arc(cx,cy,R*1.14,-Math.PI/2,-Math.PI/2+Math.PI*2*S.charge);
+  ctx.strokeStyle="rgba(63,214,234,"+(0.35+0.5*coupleGlow).toFixed(2)+")";
+  ctx.lineWidth=3;ctx.lineCap="round";ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx,cy,R*1.225,-Math.PI/2,-Math.PI/2+Math.PI*2*S.coherence);
+  ctx.strokeStyle="rgba(233,180,76,0.85)";ctx.lineWidth=4;ctx.stroke();
+  ctx.lineCap="butt";
+
+  /* target ring + ticks */
+  ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);
+  ctx.setLineDash([2,7]);ctx.strokeStyle="rgba(233,180,76,0.4)";ctx.lineWidth=1.4;ctx.stroke();
+  ctx.setLineDash([]);
+  for(i=0;i<N;i++){
+    var a=(i/N)*Math.PI*2-Math.PI/2;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*(R*1.045),cy+Math.sin(a)*(R*1.045));
+    ctx.lineTo(cx+Math.cos(a)*(R*1.075),cy+Math.sin(a)*(R*1.075));
+    ctx.strokeStyle="rgba(154,163,184,0.35)";ctx.lineWidth=1;ctx.stroke();
+  }
+  /* target marker at top */
+  ctx.beginPath();
+  ctx.moveTo(cx,cy-R*1.30);ctx.lineTo(cx-7,cy-R*1.30-12);ctx.lineTo(cx+7,cy-R*1.30-12);
+  ctx.closePath();ctx.fillStyle="#e9b44c";ctx.fill();
+
+  /* drift needle */
+  var da=-Math.PI/2+S.drift;
+  ctx.beginPath();
+  ctx.moveTo(cx+Math.cos(da)*R*0.52,cy+Math.sin(da)*R*0.52);
+  ctx.lineTo(cx+Math.cos(da)*R*1.30,cy+Math.sin(da)*R*1.30);
+  ctx.strokeStyle="rgba(255,223,158,0.55)";ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx+Math.cos(da)*R*1.30,cy+Math.sin(da)*R*1.30,5,0,Math.PI*2);
+  ctx.fillStyle="#ffdf9e";ctx.fill();
+
+  /* links between neighbours */
+  var pos=[];
+  for(i=0;i<N;i++)pos.push(nodePos(i,cx,cy,R));
+  for(i=0;i<N;i++){
+    var j=(i+1)%N;
+    var sim=0.5+0.5*Math.cos(S.theta[i]-S.theta[j]);
+    ctx.beginPath();ctx.moveTo(pos[i].x,pos[i].y);ctx.lineTo(pos[j].x,pos[j].y);
+    ctx.strokeStyle="rgba(63,214,234,"+(0.05+0.5*sim*sim).toFixed(3)+")";
+    ctx.lineWidth=1+2.2*sim;ctx.stroke();
+  }
+  /* spokes to centre, faint */
+  for(i=0;i<N;i+=2){
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(pos[i].x,pos[i].y);
+    ctx.strokeStyle="rgba(233,180,76,0.045)";ctx.lineWidth=1;ctx.stroke();
+  }
+  /* trails */
+  if(!reduced){
+    for(i=0;i<N;i++){
+      var tr=trails[i];
+      tr.push({x:pos[i].x,y:pos[i].y});
+      if(tr.length>11)tr.shift();
+      if(tr.length>1){
+        ctx.beginPath();ctx.moveTo(tr[0].x,tr[0].y);
+        for(var q=1;q<tr.length;q++)ctx.lineTo(tr[q].x,tr[q].y);
+        ctx.strokeStyle="rgba(255,223,158,0.10)";ctx.lineWidth=1.4;ctx.stroke();
+      }
+    }
+  }
+  /* iris */
+  var irisR=R*0.46;
+  var irisGrad=ctx.createRadialGradient(cx,cy,irisR*0.1,cx,cy,irisR);
+  irisGrad.addColorStop(0,"rgba(58,38,8,0.92)");
+  irisGrad.addColorStop(0.7,"rgba(94,62,14,0.88)");
+  irisGrad.addColorStop(1,"rgba(30,20,6,0.95)");
+  ctx.beginPath();ctx.arc(cx,cy,irisR,0,Math.PI*2);ctx.fillStyle=irisGrad;ctx.fill();
+  drawHoneycomb(cx,cy,irisR,t);
+  ctx.beginPath();ctx.arc(cx,cy,irisR,0,Math.PI*2);
+  ctx.strokeStyle="rgba(233,180,76,"+(0.45+0.4*S.coherence).toFixed(2)+")";
+  ctx.lineWidth=2.4;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,irisR*1.06,0,Math.PI*2);
+  ctx.strokeStyle="rgba(63,214,234,0.28)";ctx.lineWidth=1.4;ctx.stroke();
+  /* pupil follows the drift, tightens with coherence */
+  var px=cx+Math.sin(S.drift)*irisR*0.22;
+  var py=cy-Math.cos(S.drift)*irisR*0.10;
+  var pupilR=irisR*(0.34-0.13*S.coherence);
+  var pg=ctx.createRadialGradient(px-pupilR*0.3,py-pupilR*0.3,pupilR*0.1,px,py,pupilR);
+  pg.addColorStop(0,"#1c2739");pg.addColorStop(1,"#01030a");
+  ctx.beginPath();ctx.arc(px,py,pupilR,0,Math.PI*2);ctx.fillStyle=pg;ctx.fill();
+  ctx.beginPath();ctx.arc(px-pupilR*0.34,py-pupilR*0.38,pupilR*0.20,0,Math.PI*2);
+  ctx.fillStyle="rgba(255,244,214,0.9)";ctx.fill();
+
+  /* nodes */
+  for(i=0;i<N;i++){
+    var align=0.5+0.5*Math.cos(S.theta[i]);
+    var hue=14+align*32; /* coral -> gold */
+    var light=52+align*22;
+    var nr=3.2+align*3.4;
+    ctx.beginPath();ctx.arc(pos[i].x,pos[i].y,nr*2.5,0,Math.PI*2);
+    ctx.fillStyle="hsla("+hue+",90%,"+light+"%,0.14)";ctx.fill();
+    ctx.beginPath();ctx.arc(pos[i].x,pos[i].y,nr,0,Math.PI*2);
+    ctx.fillStyle="hsl("+hue+",92%,"+light+"%)";ctx.fill();
+    ctx.beginPath();ctx.arc(pos[i].x-nr*0.3,pos[i].y-nr*0.3,nr*0.36,0,Math.PI*2);
+    ctx.fillStyle="rgba(255,250,235,0.9)";ctx.fill();
+  }
+
+  /* shockwaves + particles */
+  for(i=shockwaves.length-1;i>=0;i--){
+    var sw=shockwaves[i];
+    ctx.beginPath();ctx.arc(cx,cy,sw.r,0,Math.PI*2);
+    ctx.strokeStyle=sw.color;ctx.globalAlpha=Math.max(sw.alpha,0);ctx.lineWidth=3;ctx.stroke();
+    ctx.globalAlpha=1;
+    sw.r+=3.4;sw.alpha-=0.016;
+    if(sw.alpha<=0)shockwaves.splice(i,1);
+  }
+  for(i=particles.length-1;i>=0;i--){
+    var p=particles[i];
+    ctx.globalAlpha=clamp(p.life/p.max,0,1);
+    ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;
+  }
+}
+
+/* ---------- HUD ---------- */
+var hudTick=0;
+function updateHUD(){
+  el("hud").style.visibility=(S.mode==="playing"||S.mode==="paused")?"visible":"hidden";
+  el("cohVal").textContent=Math.round(S.coherence*100);
+  el("waveVal").textContent="WAVE "+(S.wave+1)+" / 6";
+  el("sigmaVal").textContent="σ = "+WAVES[S.wave].sigma.toFixed(2);
+  var remain=Math.max(0,WAVES[S.wave].dur-S.waveTime);
+  el("timerVal").textContent=S.mode==="playing"?("holds for "+remain.toFixed(0)+"s"):"";
+  el("scoreVal").textContent=Math.round(S.score).toLocaleString("en-US");
+  el("streakVal").textContent=S.streak.toFixed(1)+"s";
+  var driftDeg=Math.round(S.drift*180/Math.PI);
+  el("driftVal").textContent=(driftDeg>0?"+":"")+driftDeg+"°";
+  el("spreadVal").textContent=Math.round(S.spread*100)+"%";
+  el("driftNeedle").style.left=(50+clamp(S.drift/Math.PI,-1,1)*48)+"%";
+  el("integrityVal").textContent=Math.round(S.integrity)+"%";
+  el("integrityFill").style.transform="scaleX("+(S.integrity/100)+")";
+  el("integrityFill").className="fill "+(S.integrity<32?"coral":"white");
+  el("satVal").textContent=Math.round(S.sat*100)+"%";
+  el("satFill").style.transform="scaleX("+S.sat+")";
+  el("chargeVal").textContent=Math.round(S.charge*100)+"%";
+  el("chargeFill").style.transform="scaleX("+S.charge+")";
+}
+
+/* ---------- main loop ---------- */
+var last=performance.now();
+function frame(now){
+  var dt=clamp((now-last)/1000,0,0.05); last=now;
+  if(S.mode!=="paused"){
+    step(dt);
+    for(var i=particles.length-1;i>=0;i--){
+      var p=particles[i];
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=0.96;p.vy*=0.96;p.life-=dt;
+      if(p.life<=0)particles.splice(i,1);
+    }
+  }
+  render(now);
+  hudTick+=dt;
+  if(hudTick>0.08){hudTick=0;updateHUD();AudioSys.update();}
+  requestAnimationFrame(frame);
+}
+resize();
+setTimeout(resize,60);
+metrics(); setNote(); updateHUD();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

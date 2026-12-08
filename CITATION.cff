@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Jean-Francois Brisson (Spark AI NLP)
+# SPDX-License-Identifier: AGPL-3.0-only
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+authors:
+  - family-names: "Brisson"
+    given-names: "Jean-Francois"
+    orcid: "https://orcid.org/0009-0000-9778-5374"
+    affiliation: "Spark AI NLP"
+title: "Hold Steady — The Self-Observing Calibrator Game"
+version: 0.1.0
+date-released: 2026-12-08
+license: AGPL-3.0-only
+repository-code: "https://github.com/sparkainlp-x/hold-steady"
+abstract: "A playable browser game built on the measured self-observing calibrator toy: a ring of 48 oscillators holds a thought under rising noise, and the player applies bounded corrections to hold it steady. Gain chips 0.25-8.0 flattening at 4.0, two levers (anchor and coupling) with the measured 8.4% two-lever stabilization, six waves on the sigma ladder 0.05-0.40. Classical toy only; D is geometric overlap, not consciousness."
+keywords:
+  - game
+  - self-observation
+  - calibrator
+  - phase oscillators
+  - classical toy
